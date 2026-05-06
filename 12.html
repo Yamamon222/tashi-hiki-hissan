@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>たし算とひき算</title>
+    <style>
+        :root { 
+            --bg-color: #fdfdfd; --panel-color: #ffffff; 
+            --primary-blue: #1976d2; --kuri-blue: #0288d1; --kuri-red: #e91e63;
+            --gold-bg: #fff9c4; --gold-border: #fbc02d;
+            --master-gold: #ffd700;
+        }
+        body { 
+            font-family: "UD Digi Kyokasho NK-R", sans-serif;
+            background-color: var(--bg-color); text-align: center; margin: 0; padding: 10px;
+            touch-action: manipulation; transition: background-color 1s;
+        }
+        body.master-bg { background-color: #fff9c4; }
+
+        .container { 
+            max-width: 500px; margin: 0 auto; background: var(--panel-color); 
+            padding: 20px; border-radius: 25px; border: 4px solid #90caf9; min-height: 650px;
+            position: relative; overflow: hidden;
+        }
+        
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 10px; }
+        .full-width { grid-column: 1 / span 2; }
+
+        .mode-selector { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; padding: 15px; border-radius: 15px; border: 2px solid #ccc; font-weight: bold; cursor: pointer; background: #eee; }
+        .mode-btn.active-add { background: #dce775; border-color: #afb42b; }
+        .mode-btn.active-sub { background: #ffccbc; border-color: #ff5722; }
+
+        .card { 
+            position: relative; padding: 20px 10px; border-radius: 15px; 
+            background: #fff; border: 2px solid #90caf9; cursor: pointer; 
+            font-weight: bold; box-shadow: 0 4px #90caf9;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100px; font-size: 1.1rem; transition: all 0.3s;
+        }
+        .level-complete { background-color: var(--gold-bg) !important; border-color: var(--gold-border) !important; box-shadow: 0 4px var(--gold-border) !important; }
+        .stamp { opacity: 0; line-height: 1; transition: opacity 0.3s; }
+        .clear-stamp { font-size: 3.5rem; color: #e91e63; margin-top: 5px; height: 0; overflow: visible; }
+        .is-cleared .clear-stamp { opacity: 1; height: 4rem; animation: stampPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .hanamaru-stamp { font-size: 4rem; position: absolute; bottom: 5px; right: 5px; color: #ff5252; }
+        .level-complete .hanamaru-stamp { opacity: 1; animation: stampPop 0.5s 0.2s both cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        /* エクストラ解放条件のテキスト */
+        #unlock-info { font-size: 0.85rem; color: #666; margin-top: 10px; font-weight: normal; }
+
+        #extra-btn { background: linear-gradient(45deg, #ff5252, #ffd700); color: white; border: 3px solid #fff; font-size: 1.5rem; display: none; }
+        
+        .master-title { 
+            display: none; font-size: 2.5rem; font-weight: bold; color: #d84315;
+            text-shadow: 2px 2px 0px #fff, 4px 4px 0px #ffb300;
+            animation: dance 1.5s infinite alternate ease-in-out;
+            margin: 10px 0;
+        }
+        @keyframes dance { 0% { transform: scale(1) rotate(-5deg); } 100% { transform: scale(1.1) rotate(5deg); } }
+        @keyframes stampPop { 0% { transform: scale(3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        /* 筆算エリア */
+        .hissan-area { display: flex; flex-direction: column; align-items: center; margin: 40px 0 20px 0; }
+        .hissan-row { display: grid; grid-template-columns: repeat(5, 60px); gap: 5px; position: relative; justify-content: center; }
+        .border-bottom { border-bottom: 4px solid #333; padding-bottom: 12px; margin-bottom: 12px; }
+        
+        .box { width: 60px; height: 75px; border: 2px solid #cfd8dc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 2.8rem; position: relative; background: white; }
+        .box.header { background: #f5f5f5; font-weight: bold; }
+        .box.active { border: 4px solid #2196f3; background: #e3f2fd; }
+        .box.correct { color: var(--primary-blue); }
+        .box.empty { border: none; background: transparent; }
+
+        /* くり上がり・下がり装飾 */
+        .kuri-one { position: absolute; bottom: -8px; right: 4px; font-size: 1.1rem; color: var(--kuri-blue); font-weight: bold; display: none; }
+        .show-kuri { display: block; }
+        .slashed::after { content: ""; position: absolute; top: 10%; left: 50%; width: 4px; height: 80%; background-color: var(--kuri-red); transform: rotate(-25deg); }
+        .small-num { position: absolute; top: -65px; left: 0; width: 100%; font-size: 2.8rem; color: var(--kuri-blue); font-weight: bold; display: none; }
+        .borrowed-one { position: absolute; top: -15px; left: 4px; font-size: 1.5rem; color: var(--kuri-blue); font-weight: bold; display: none; }
+
+        .operator { position: absolute; left: 15px; bottom: 18px; font-size: 2.5rem; font-weight: bold; }
+        .maru { position: absolute; font-size: 4rem; color: rgba(76, 175, 80, 0.4); pointer-events: none; opacity: 0; }
+        .pop-maru { animation: popMaru 0.4s ease-out; }
+        @keyframes popMaru { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+
+        #timer { font-size: 1.5rem; color: #e91e63; font-weight: bold; margin-bottom: 5px; }
+
+        #medal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.95); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        .big-medal { font-size: 10rem; animation: bounce 1s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; margin: 10px auto; }
+        .btn { padding: 15px; font-size: 2rem; border-radius: 15px; background: white; border: 1px solid #90caf9; box-shadow: 0 5px #64b5f6; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="main-menu">
+        <h1 id="normal-title">たし算とひき算</h1>
+        <div id="master-text" class="master-title">✨計算マスター✨</div>
+        <div class="mode-selector">
+            <div id="btn-add" class="mode-btn active-add" onclick="setMode('add')">たし算 ＋</div>
+            <div id="btn-sub" class="mode-btn" onclick="setMode('sub')">ひき算 －</div>
+        </div>
+        <div id="level-list" class="grid-container"></div>
+        
+        <div id="extra-container">
+            <!-- 残りクリア数表示 -->
+            <div id="unlock-info"></div>
+            <!-- エクストラボタン -->
+            <div class="grid-container" style="padding-top:0;">
+                <div id="extra-btn" class="card full-width" onclick="startExtra()">🔥 エクストラモード 🔥</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="block-menu" class="hidden">
+        <h1 id="block-title"></h1>
+        <div id="block-container" class="grid-container"></div>
+        <button onclick="backToMain()" style="margin-top:20px; border:none; background:none; color:#999; text-decoration:underline; font-size: 1rem;">もどる</button>
+    </div>
+
+    <div id="game" class="hidden">
+        <div id="timer" class="hidden">残り 60 秒</div>
+        <div id="status" style="font-weight: bold; margin-bottom: 5px;"></div>
+        <div class="hissan-area">
+            <div class="hissan-row" id="row1"></div>
+            <div class="hissan-row border-bottom" id="row2"></div>
+            <div class="hissan-row" id="rowAns"></div>
+        </div>
+        <div class="numpad" id="pad"></div>
+        <button onclick="backToBlocks()" style="margin-top:10px; border:none; color:#999; text-decoration:underline; background:none;">ちゅうだん</button>
+    </div>
+
+    <div id="medal-overlay" onclick="backToBlocks()">
+        <div class="big-medal">🥇</div>
+        <h2 id="win-msg">ブロッククリア！</h2>
+        <p>タップして つぎへ</p>
+    </div>
+</div>
+
+<script>
+    let mode = 'add', currentLevel = 1, currentBlock = 1, currentQ = 1;
+    let targetCells = [], cellIdx = 0, isExtra = false, timeLeft = 60, timerId = null;
+    const clearHistory = { add: {}, sub: {} };
+    let isMaster = false;
+
+    function initMenu() {
+        const list = document.getElementById('level-list');
+        list.innerHTML = '';
+        const levelNames = ["2桁", "3桁と2桁", "3桁", "4桁と3桁", "4桁"];
+        
+        levelNames.forEach((txt, i) => {
+            const lv = i + 1;
+            const isLvCleared = [1,2,3,4].every(b => clearHistory[mode][`${lv}-${b}`]);
+            const div = document.createElement('div');
+            div.className = `card ${i === 4 ? 'full-width' : ''} ${isLvCleared ? 'level-complete' : ''}`;
+            div.innerHTML = `<div>LEVEL ${lv}</div><div style="font-size:0.8rem; font-weight:normal;">(${txt})</div><span class="stamp hanamaru-stamp">🏵️</span>`;
+            div.onclick = () => showBlocks(lv);
+            list.appendChild(div);
+        });
+
+        // 残りブロック数の計算
+        let totalRemaining = 0;
+        for(let l=1; l<=5; l++) {
+            for(let b=1; b<=4; b++) {
+                if(!clearHistory.add[`${l}-${b}`]) totalRemaining++;
+                if(!clearHistory.sub[`${l}-${b}`]) totalRemaining++;
+            }
+        }
+
+        const info = document.getElementById('unlock-info');
+        const extraBtn = document.getElementById('extra-btn');
+
+        if(totalRemaining > 0) {
+            info.innerText = `あと ${totalRemaining} つクリアしたら エクストラモード解放！`;
+            info.style.display = 'block';
+            extraBtn.style.display = 'none';
+        } else {
+            info.style.display = 'none';
+            extraBtn.style.display = 'flex';
+        }
+        
+        if(isMaster) applyMasterStyle();
+    }
+
+    function applyMasterStyle() {
+        document.body.classList.add('master-bg');
+        document.getElementById('normal-title').style.display = 'none';
+        document.getElementById('master-text').style.display = 'block';
+    }
+
+    function setMode(m) {
+        mode = m;
+        document.getElementById('btn-add').className = 'mode-btn' + (m==='add'?' active-add':'');
+        document.getElementById('btn-sub').className = 'mode-btn' + (m==='sub'?' active-sub':'');
+        initMenu();
+    }
+
+    function startExtra() {
+        isExtra = true; currentQ = 1; timeLeft = 60;
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('game').classList.remove('hidden');
+        document.getElementById('timer').classList.remove('hidden');
+        startTimer();
+        nextQuestion();
+    }
+
+    function startTimer() {
+        clearInterval(timerId);
+        timerId = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = `残り ${timeLeft} 秒`;
+            if(timeLeft <= 0) {
+                clearInterval(timerId);
+                alert("時間切れ！もう一度挑戦しよう。");
+                backToBlocks();
+            }
+        }, 1000);
+    }
+
+    function showBlocks(lv) {
+        isExtra = false; currentLevel = lv;
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('block-menu').classList.remove('hidden');
+        document.getElementById('block-title').innerText = `${mode==='add'?'たし算':'ひき算'} Lv.${lv}`;
+        renderBlockList();
+    }
+
+    function renderBlockList() {
+        const container = document.getElementById('block-container');
+        container.innerHTML = '';
+        for (let i = 1; i <= 4; i++) {
+            const isCleared = clearHistory[mode][`${currentLevel}-${i}`];
+            const div = document.createElement('div');
+            div.className = `card ${isCleared ? 'is-cleared' : ''}`;
+            div.innerHTML = `<span>ブロック ${i}</span><span class="stamp clear-stamp">💮</span>`;
+            div.onclick = () => startBlock(i);
+            container.appendChild(div);
+        }
+    }
+
+    function startBlock(bl) {
+        currentBlock = bl; currentQ = 1;
+        document.getElementById('block-menu').classList.add('hidden');
+        document.getElementById('game').classList.remove('hidden');
+        document.getElementById('timer').classList.add('hidden');
+        nextQuestion();
+    }
+
+    function backToMain() { initMenu(); document.getElementById('block-menu').classList.add('hidden'); document.getElementById('main-menu').classList.remove('hidden'); }
+    
+    function backToBlocks() { 
+        clearInterval(timerId);
+        document.getElementById('game').classList.add('hidden'); 
+        document.getElementById('medal-overlay').style.display = 'none'; 
+        if(isExtra) {
+            document.getElementById('main-menu').classList.remove('hidden');
+            initMenu();
+        } else {
+            document.getElementById('block-menu').classList.remove('hidden');
+            renderBlockList();
+        }
+    }
+
+    function nextQuestion() {
+        document.getElementById('status').innerText = isExtra ? `エクストラ - 第 ${currentQ}/3 問` : `ブロック ${currentBlock} - 第 ${currentQ}/3 問`;
+        let lv = isExtra ? Math.floor(Math.random()*5)+1 : currentLevel;
+        let m = isExtra ? (Math.random() > 0.5 ? 'add' : 'sub') : mode;
+        let n1, n2;
+        const ranges = [[20,99], [110,999], [200,999], [1100,9999], [2000,9999]];
+        n1 = Math.floor(Math.random()*(ranges[lv-1][1]-ranges[lv-1][0]))+ranges[lv-1][0];
+        n2 = Math.floor(Math.random()*(ranges[0][1]-ranges[0][0]))+ranges[0][0];
+        if(lv >= 3) n2 = Math.floor(Math.random()*(ranges[lv-2][1]-ranges[lv-2][0]))+ranges[lv-2][0];
+        if(m === 'sub' && n1 < n2) [n1, n2] = [n2, n1];
+        
+        const tempMode = mode; mode = m;
+        setupHissan(n1, n2);
+        mode = tempMode;
+        currentActiveMode = m;
+    }
+
+    let currentActiveMode = 'add';
+
+    function setupHissan(n1, n2) {
+        ['row1', 'row2', 'rowAns'].forEach(id => document.getElementById(id).innerHTML = '');
+        targetCells = []; 
+        const s1 = n1.toString().padStart(5, ' '), s2 = n2.toString().padStart(5, ' ');
+        const ans = (currentActiveMode === 'add') ? n1 + n2 : n1 - n2;
+        const sa = ans.toString().padStart(5, ' ');
+
+        for(let i=0; i<5; i++) {
+            const b1 = document.createElement('div');
+            b1.className = `box header ${s1[i]==' '?'empty':''}`;
+            if(s1[i] !== ' ') {
+                const val = parseInt(s1[i]);
+                b1.innerHTML = `<span class="txt">${val}</span><span class="small-num" id="sub-small-${i}">${val-1}</span><span class="borrowed-one" id="borrowed-${i}">1</span>`;
+                b1.onclick = () => {
+                    if(currentActiveMode === 'sub') {
+                        const isSlashed = b1.classList.toggle('slashed');
+                        document.getElementById(`sub-small-${i}`).style.display = isSlashed ? 'block' : 'none';
+                        const nextBorrow = document.getElementById(`borrowed-${i+1}`);
+                        if(nextBorrow) nextBorrow.style.display = isSlashed ? 'block' : 'none';
+                    }
+                };
+            }
+            document.getElementById('row1').appendChild(b1);
+
+            const b2 = document.createElement('div');
+            b2.className = `box header ${s2[i]==' '?'empty':''}`;
+            b2.innerText = s2[i];
+            if(currentActiveMode === 'add') {
+                let c = 0, v1 = n1, v2 = n2;
+                for(let j=0; j<5; j++) {
+                    if((v1%10) + (v2%10) + c >= 10) { c = 1; if(4-j-1 === i) b2.innerHTML += `<div class="kuri-one" id="kuri-${i}">1</div>`; }
+                    else c = 0;
+                    v1 = Math.floor(v1/10); v2 = Math.floor(v2/10);
+                }
+            }
+            document.getElementById('row2').appendChild(b2);
+
+            const abox = document.createElement('div');
+            abox.className = `box ${sa[i]==' '?'empty':''}`;
+            abox.innerHTML = `<div class="maru">⭕️</div><span class="txt"></span>`;
+            document.getElementById('rowAns').appendChild(abox);
+            if(sa[i] !== ' ') targetCells.push({ el: abox, val: parseInt(sa[i]), pos: i });
+        }
+        document.getElementById('row2').querySelector('.box:not(.empty)').insertAdjacentHTML('beforebegin', `<span class="operator">${currentActiveMode==='add'?'＋':'－'}</span>`);
+        targetCells.reverse(); cellIdx = 0; updateFocus();
+    }
+
+    function updateFocus() {
+        targetCells.forEach(c => c.el.classList.remove('active'));
+        if(targetCells[cellIdx]) targetCells[cellIdx].el.classList.add('active');
+    }
+
+    function press(n) {
+        const target = targetCells[cellIdx];
+        if(!target) return;
+        if(n === target.val) {
+            target.el.querySelector('.txt').innerText = n;
+            target.el.classList.add('correct');
+            target.el.querySelector('.maru').classList.add('pop-maru');
+            if(currentActiveMode === 'add') {
+                const kuriEl = document.getElementById(`kuri-${target.pos - 1}`);
+                if(kuriEl) kuriEl.classList.add('show-kuri');
+            }
+            cellIdx++;
+            if(cellIdx === targetCells.length) {
+                if(currentQ >= 3) {
+                    if(isExtra) {
+                        isMaster = true;
+                        document.getElementById('win-msg').innerText = "エクストラクリア！";
+                        clearInterval(timerId);
+                    } else {
+                        clearHistory[mode][`${currentLevel}-${currentBlock}`] = true;
+                        document.getElementById('win-msg').innerText = "ブロッククリア！";
+                    }
+                    setTimeout(() => document.getElementById('medal-overlay').style.display = 'flex', 600);
+                } else { currentQ++; setTimeout(nextQuestion, 800); }
+            } else { updateFocus(); }
+        } else {
+            target.el.style.background = "#ffcdd2";
+            setTimeout(() => target.el.style.background = "white", 200);
+        }
+    }
+
+    [1,2,3,4,5,6,7,8,9,0].forEach(num => {
+        const b = document.createElement('button'); b.className = 'btn'; b.innerText = num;
+        b.onclick = () => press(num);
+        document.getElementById('pad').appendChild(b);
+    });
+    initMenu();
+</script>
+</body>
+</html>
